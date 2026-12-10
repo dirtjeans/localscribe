@@ -258,6 +258,17 @@ internal static class Program
             return AsrTrialCommand.Run(asrTrial, modelDirectory, capabilities, plan);
         }
 
+        if (ArgumentValue(args, "--hint-trial") is { } hintTrial)
+        {
+            return HintTrialCommand.Run(
+                hintTrial,
+                ArgumentValue(args, "--terms") ?? string.Empty,
+                modelDirectory,
+                capabilities,
+                plan,
+                int.TryParse(ArgumentValue(args, "--budget"), out var hintBudget) ? hintBudget : 70);
+        }
+
         var geluModel = ArgumentValue(args, "--gelu-rewrite");
         if (geluModel is not null)
         {
@@ -437,6 +448,7 @@ internal static class Program
         Console.WriteLine("  --order <f> <f>…   What each recording says about itself, and the order the app would propose.");
         Console.WriteLine("  --aligner-coreml <f>  Grade the fp16 aligner through Core ML on a .scrb; --units CPUAndGPU|CPUAndNeuralEngine|ALL; --app for the app's own GPU path.");
         Console.WriteLine("  --asr-trial <f>  Transcribe a .scrb or WAV with Nemotron 3.5 ASR and Whisper; compare speed, words, timing.");
+        Console.WriteLine("  --hint-trial <f> --terms <list>  Read each window with and without a list of names in Whisper's prompt, and show what changed.");
         Console.WriteLine("  --speaker-model [n]  Show or switch which voice model is used. No name lists them.");
         Console.WriteLine("  --segmentation-model [n]  Show or switch what decides where speakers change.");
         Console.WriteLine("  --diarizer [n]   Show or switch how speakers are worked out: tracking or voices.");

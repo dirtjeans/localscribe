@@ -77,6 +77,35 @@ accuracy. NVIDIA's [multitalker variant](https://huggingface.co/nvidia/multitalk
 transcribes each Sortformer speaker separately, overlap included — the debate's weak spot —
 at one ASR instance per speaker.
 
+### Custom terms in Whisper's prompt slot (2026-12-10)
+
+Doctor: `--hint-trial <file> --terms <list>`. 242 terms taken from illumio.com, on the Snapdragon,
+over five recordings (99.6 minutes, 242 windows; the match in numbers is a coincidence). One run
+each of the final version.
+
+| Way of using the list | Names fixed, of the 10 it was seen to fix in any version | Wrong changes |
+|---|---|---|
+| Top terms, every window | 10 | 0 |
+| Only terms that sound like something in the window | 8 | 0 |
+| Those first, then top terms, only in windows with a near match | 10 | 0 |
+
+The ten were counted from what some version corrected, not from a listened transcript, so a name
+every version missed is not in the table. The guards were tuned on these same recordings.
+
+- **The hinted reading cannot replace the cold one.** It dropped about 60 spoken words at 6:15 of
+  podcast2, and on Karl it once wrote the list out instead of the speech. Only the listed terms are
+  taken from it, where they sound like the words they replace.
+- **A phrase already on the list is off limits.** Before that guard, "Black Hat" became "BlackCat".
+- **Cost.** 83 of 242 windows were read again, adding 43% to Whisper's time as measured. That
+  includes running the encoder again, which a real build would not need.
+- **Not adopted, for that cost.** Nothing that lengthens a run is worth this. The saved scores say
+  correcting the finished text by sound alone, with a cut-off of 0.81, would fix 9 of the 10 plus a
+  "Troupti" the hint missed, with no wrong changes. The margin is thin: the weakest right match
+  scored 0.82 and the strongest wrong one 0.80.
+- **It found a decoder bug.** The cached NPU decoder fed any prompt twice and returned its guesses
+  at the second copy, so the punctuation retry never worked there. Fixed in
+  `QnnCachedDecodeStrategy`.
+
 ## Word timing
 
 | Model | Where | Verdict |

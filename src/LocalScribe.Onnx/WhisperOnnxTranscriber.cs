@@ -217,6 +217,31 @@ public sealed class WhisperOnnxTranscriber : ITranscriber
         return Task.Run(() => TranscribeChunk(chunk, cancellationToken), cancellationToken);
     }
 
+    /// <summary>
+    /// Reads one window with a hint in the prompt slot, for measuring what a hint does. Not on
+    /// the transcription path.
+    /// </summary>
+    /// <param name="hint">Text to condition on, or null to read the window cold.</param>
+    /// <returns>The words, how many tokens the hint took, and how many the reading took.</returns>
+    public (string Text, int HintTokens, int ReadTokens) ReadWithHint(
+        AudioChunk chunk, string? hint, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(chunk);
+
+        var mel = _spectrogram.Compute(chunk.Samples);
+        var prompt = hint is null ? null : _tokenizer.Encode(hint);
+        var decoded = _strategy.Decode(mel, mel.Length / _spectrogram.MelBands, prompt, cancellationToken);
+
+        return (_tokenizer.Decode(decoded.Tokens).Trim(), prompt?.Count ?? 0, decoded.Tokens.Count);
+    }
+
+    /// <summary>
+    /// True when the model's vocabulary holds this word whole. It does for ordinary words, and
+    /// spells out the rest, so a word in pieces is likelier to be a name it was unsure of.
+    /// </summary>
+    public bool KnowsWhole(string word) =>
+        _tokenizer.Encode(" " + word).Count == 1 || _tokenizer.Encode(" " + word.ToLowerInvariant()).Count == 1;
+
     private IReadOnlyList<TranscriptSegment> TranscribeChunk(AudioChunk chunk, CancellationToken cancellationToken)
     {
         var mel = _spectrogram.Compute(chunk.Samples);

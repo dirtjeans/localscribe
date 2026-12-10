@@ -82,7 +82,11 @@ internal sealed class QnnCachedDecodeStrategy(
             : [tokenizer.Special.StartOfTranscript];
 
         var detecting = prompt is not { Count: > 0 };
-        var tokens = new List<int>(forced);
+
+        // Only the first token: the loop appends every later one as it feeds it, prompt included.
+        // Starting from the whole prompt fed it twice, and the model's guesses at the second copy
+        // came back as the transcript.
+        var tokens = new List<int> { forced[0] };
         var emitted = new List<int>();
         var confidence = new List<float>();
 
