@@ -236,11 +236,10 @@ public sealed class WhisperOnnxTranscriber : ITranscriber
     }
 
     /// <summary>
-    /// True when the model's vocabulary holds this word whole. It does for ordinary words, and
-    /// spells out the rest, so a word in pieces is likelier to be a name it was unsure of.
+    /// See <see cref="WhisperTokenizer.KnowsWhole"/>. Handed out on its own because it needs only
+    /// the vocabulary, and so goes on working after the model itself is let go.
     /// </summary>
-    public bool KnowsWhole(string word) =>
-        _tokenizer.Encode(" " + word).Count == 1 || _tokenizer.Encode(" " + word.ToLowerInvariant()).Count == 1;
+    public Func<string, bool> KnowsWhole => _tokenizer.KnowsWhole;
 
     private IReadOnlyList<TranscriptSegment> TranscribeChunk(AudioChunk chunk, CancellationToken cancellationToken)
     {

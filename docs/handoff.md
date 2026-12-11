@@ -474,6 +474,41 @@ ones most likely to surprise:
   - The status should show "joined X at …" lines in `%TEMP%\localscribe-stages.txt`.
   - The transcript should be one run: one set of speakers, times running on across the joins.
 
+## Names and terms (2026-12-11)
+
+A list of names the user wants spelled right, behind a button in the Windows toolbar. Near misses in
+the transcript are changed to the listed spelling. `TermSpelling` holds the rules and the reasons.
+
+- **It works on the finished text.** Whisper is never shown the list; doing that fixed one more name
+  and added 43% to its time (`model-trials.md`, "Custom terms in Whisper's prompt slot").
+- **A word is changed only if** it is capitalised, Whisper's vocabulary does not hold it whole, the
+  list does not already spell it, and it sounds at least 0.80 like a term. One name of a person's,
+  used alone, needs 0.85 with the whole name in the recording and 0.95 without.
+- **The user has the last word.** The dialog lists every change with a box to put it back, and a
+  right-click correction is applied after the list. A saved `.scrb` keeps the text as shown and is
+  not gone over again when opened.
+- **Where it is kept:** `%LOCALAPPDATA%\LocalScribe\terms.txt`, one term a line, `#` for notes, with
+  the switch in `terms.switch.txt`. The app ships with no list.
+- **Not on the Mac.** Its window has no button, and the rules need Whisper's vocabulary, which only
+  `WhisperOnnxTranscriber` hands over. With any other engine the list does nothing.
+
+Measured on the Snapdragon with 242 terms from illumio.com:
+
+| Check | Result |
+| --- | --- |
+| Four saved transcripts (17,000 words) | 7 fixes, none wrong; "Kinovac" for Kindervag missed |
+| 55 published transcripts of The Segment, one at a time (431,000 words) | 18 spellings changed, 1 wrong |
+| podcast2 in the app, start to done, list on | 52 s and 49 s |
+| The same, list off | 49 s and 53 s |
+| Time spent on the list in those runs | 683 ms in the first, 60 ms in the second |
+| The hour-long recording in the app | 1.0 s on the list, in a run of 9:39 |
+
+The wrong one was "Nassim Qualy", a misspelling of Nassim Taleb, changed to "Qualys". The rules were
+tightened on those same 55 transcripts, so a new set of names may do worse. `--check-terms
+<transcript> --terms <list> --models models` prints what the rules would change, without a run.
+
+**Not yet checked by hand:** the dialog itself.
+
 ## Evaluated and not taken
 
 - **The QNN GPU backend for the aligner** (2026-11-16): refuses the feature extractor's Conv
@@ -519,6 +554,7 @@ ones most likely to surprise:
 | Why is this word duplicated or missing? | `Core/Transcription/RepeatedPhrase.cs`, `Core/Transcription/TranscriptStitcher.cs` |
 | Why does live text keep changing? | `Core/Pipeline/LiveTranscriptionSession.cs` |
 | How does a provider actually get registered? | `Onnx/OnnxSessionFactory.cs` |
+| Why was this name changed? | `Core/Transcription/TermSpelling.cs` |
 | What does saving actually write? | `Core/Archive/TranscriptArchive.cs` |
 
 ## A note on the tests

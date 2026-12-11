@@ -98,10 +98,8 @@ every version missed is not in the table. The guards were tuned on these same re
 - **A phrase already on the list is off limits.** Before that guard, "Black Hat" became "BlackCat".
 - **Cost.** 83 of 242 windows were read again, adding 43% to Whisper's time as measured. That
   includes running the encoder again, which a real build would not need.
-- **Not adopted, for that cost.** Nothing that lengthens a run is worth this. The saved scores say
-  correcting the finished text by sound alone, with a cut-off of 0.81, would fix 9 of the 10 plus a
-  "Troupti" the hint missed, with no wrong changes. The margin is thin: the weakest right match
-  scored 0.82 and the strongest wrong one 0.80.
+- **Not adopted, for that cost.** Nothing that lengthens a run is worth this. Correcting the
+  finished text by sound alone was built instead: `handoff.md`, "Names and terms".
 - **It found a decoder bug.** The cached NPU decoder fed any prompt twice and returned its guesses
   at the second copy, so the punctuation retry never worked there. Fixed in
   `QnnCachedDecodeStrategy`.

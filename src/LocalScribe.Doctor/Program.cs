@@ -1,3 +1,4 @@
+using LocalScribe.Core.Transcription;
 using System.Runtime.InteropServices;
 using LocalScribe.Core.Hardware;
 using LocalScribe.Onnx;
@@ -258,6 +259,12 @@ internal static class Program
             return AsrTrialCommand.Run(asrTrial, modelDirectory, capabilities, plan);
         }
 
+        if (ArgumentValue(args, "--check-terms") is { } checkTerms)
+        {
+            return CheckTermsCommand.Run(
+                checkTerms, ArgumentValue(args, "--terms") ?? TermSpelling.DefaultPath, modelDirectory);
+        }
+
         if (ArgumentValue(args, "--hint-trial") is { } hintTrial)
         {
             return HintTrialCommand.Run(
@@ -448,6 +455,7 @@ internal static class Program
         Console.WriteLine("  --order <f> <f>…   What each recording says about itself, and the order the app would propose.");
         Console.WriteLine("  --aligner-coreml <f>  Grade the fp16 aligner through Core ML on a .scrb; --units CPUAndGPU|CPUAndNeuralEngine|ALL; --app for the app's own GPU path.");
         Console.WriteLine("  --asr-trial <f>  Transcribe a .scrb or WAV with Nemotron 3.5 ASR and Whisper; compare speed, words, timing.");
+        Console.WriteLine("  --check-terms <f>  What the names list would change in a .scrb or a text file; --terms <list> for another list.");
         Console.WriteLine("  --hint-trial <f> --terms <list>  Read each window with and without a list of names in Whisper's prompt, and show what changed.");
         Console.WriteLine("  --speaker-model [n]  Show or switch which voice model is used. No name lists them.");
         Console.WriteLine("  --segmentation-model [n]  Show or switch what decides where speakers change.");

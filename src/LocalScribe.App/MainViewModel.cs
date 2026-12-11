@@ -231,7 +231,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         // are kept against and what every later rebuild starts from.
         lock (_correctionsGate)
         {
-            _corrected = _corrections.Apply(segments);
+            _spelled = Spelled(segments);
+            _corrected = _corrections.Apply(segments, _spelled);
         }
 
         Paragraphs = TranscriptFormatter.Paragraphs(_corrected.Shown);
@@ -304,6 +305,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         SourceName = contents.Manifest.SourceName is { Length: > 0 } name
             ? name
             : Path.GetFileNameWithoutExtension(path);
+
+        // Saved as the reader left it, put-back names and all, so it is not gone over again.
+        lock (_correctionsGate)
+        {
+            _spellTerms = false;
+        }
 
         SetTranscript(contents.Segments);
         RecordSpans(contents.Segments);
@@ -483,7 +490,110 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         lock (_correctionsGate)
         {
             _corrections.Clear();
+            _putBack.Clear();
+            _spelled = [];
+            _spellTerms = true;
+            _spellingTime = TimeSpan.Zero;
         }
+    }
+
+    /// <summary>The user's list of names, as typed, and the fixes it makes; guarded by the corrections gate.</summary>
+    private string _terms = TermSpelling.Read(TermSpelling.DefaultPath);
+
+    private bool _termsOn = TermSpelling.ReadOn(TermSpelling.DefaultPath);
+    private bool _spellTerms = true;
+    private TermSpelling? _spelling;
+    private Func<string, bool>? _knowsWhole;
+    private IReadOnlyList<TermSpelling.Fix> _spelled = [];
+    private readonly HashSet<string> _putBack = new(StringComparer.Ordinal);
+    private TimeSpan _spellingTime;
+
+    /// <summary>The list of names and terms, as the user typed it.</summary>
+    public string Terms => _terms;
+
+    /// <summary>Whether the list is used.</summary>
+    public bool TermsOn => _termsOn;
+
+    /// <summary>
+    /// What the list has changed in this transcript: the spelling as heard, as listed, whether it
+    /// stands or was put back, and in how many places.
+    /// </summary>
+    public IReadOnlyList<(string Wrong, string Right, bool Stands, int Places)> TermFixes
+    {
+        get
+        {
+            lock (_correctionsGate)
+            {
+                if (!_termsOn)
+                {
+                    return [];
+                }
+
+                return
+                [
+                    .. FixesFromList(_segments).Select(fix => (
+                        fix.Wrong, fix.Right, !_putBack.Contains(fix.Wrong),
+                        WordCorrections.Occurrences(fix.Wrong, _segments))),
+                ];
+            }
+        }
+    }
+
+    /// <summary>Takes a new list, or the same one switched on or off, and applies it to what is on screen.</summary>
+    /// <param name="terms">The list as typed.</param>
+    /// <param name="on">Whether to use it.</param>
+    /// <param name="putBack">Spellings to leave as they were heard, in this recording.</param>
+    public void SetTerms(string terms, bool on, IReadOnlyCollection<string> putBack)
+    {
+        ArgumentNullException.ThrowIfNull(terms);
+        ArgumentNullException.ThrowIfNull(putBack);
+
+        var saved = TermSpelling.Write(TermSpelling.DefaultPath, terms, on);
+        bool changed;
+
+        lock (_correctionsGate)
+        {
+            if (terms != _terms)
+            {
+                _terms = terms;
+                _spelling = null;
+            }
+
+            _termsOn = on;
+            _putBack.Clear();
+            _putBack.UnionWith(putBack);
+            changed = !Spelled(_segments).SequenceEqual(_spelled);
+        }
+
+        // Only when it makes a difference: a rebuild marks a saved transcript as unsaved.
+        if (changed)
+        {
+            SetTranscript(_segments);
+        }
+
+        if (!saved)
+        {
+            Status = "The list is in use, but could not be saved, so it will be gone next time.";
+        }
+    }
+
+    /// <summary>The fixes to make in a transcript. Call with the corrections gate held.</summary>
+    private IReadOnlyList<TermSpelling.Fix> Spelled(IReadOnlyList<TranscriptSegment> segments) =>
+        _termsOn ? [.. FixesFromList(segments).Where(fix => !_putBack.Contains(fix.Wrong))] : [];
+
+    private IReadOnlyList<TermSpelling.Fix> FixesFromList(IReadOnlyList<TranscriptSegment> segments)
+    {
+        if (!_spellTerms || _knowsWhole is null || segments.Count == 0)
+        {
+            return [];
+        }
+
+        var began = System.Diagnostics.Stopwatch.GetTimestamp();
+        _spelling ??= new TermSpelling(TermSpelling.Parse(_terms), _knowsWhole);
+        var fixes = _spelling.FixesFor(segments);
+        _spellingTime += System.Diagnostics.Stopwatch.GetElapsedTime(began);
+
+        return fixes;
     }
 
     /// <summary>
@@ -1577,6 +1687,20 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (_doubledLines > 0)
         {
             text += $" {_doubledLines} line(s) the transcriber wrote twice were dropped.";
+        }
+
+        lock (_correctionsGate)
+        {
+            var places = _spelled.Sum(fix => WordCorrections.Occurrences(fix.Wrong, _segments));
+
+            if (places > 0)
+            {
+                text += places == 1
+                    ? " 1 name was corrected from your list."
+                    : $" {places} names were corrected from your list.";
+            }
+
+            Stage($"names from the list: {places} corrected, {_spellingTime.TotalMilliseconds:F0} ms in all");
         }
 
         return text;
@@ -3437,6 +3561,17 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
             _transcriber = opened;
             _transcriberKey = key;
+
+            // Only this engine shows its vocabulary. Without one to tell a name from an ordinary
+            // word, the list of names would do harm, so it does nothing.
+            if (opened is WhisperOnnxTranscriber whisper)
+            {
+                lock (_correctionsGate)
+                {
+                    _knowsWhole = whisper.KnowsWhole;
+                    _spelling = null;
+                }
+            }
 
             // Said here rather than only after a preload, so the line is right however the model
             // came to be loaded.

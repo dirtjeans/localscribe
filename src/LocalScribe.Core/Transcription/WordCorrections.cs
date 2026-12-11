@@ -64,18 +64,30 @@ public sealed class WordCorrections
     /// with the transcript as heard, every time, which is why a correction that contains its
     /// own wrong word ("Ken" to "Ken Brown") cannot grow on each rebuild.
     /// </summary>
-    public Corrected Apply(IReadOnlyList<TranscriptSegment> segments)
+    /// <param name="segments">The transcript as heard.</param>
+    /// <param name="spelling">
+    /// Fixes from the user's list of names, made before any of the user's own so that theirs are
+    /// the last word on both.
+    /// </param>
+    public Corrected Apply(
+        IReadOnlyList<TranscriptSegment> segments, IReadOnlyList<TermSpelling.Fix>? spelling = null)
     {
         ArgumentNullException.ThrowIfNull(segments);
 
-        if (IsEmpty)
+        // Longest first: a fix for part of a name would otherwise break up the whole one.
+        var listed = (spelling ?? [])
+            .Select(fix => new Correction(Wanted(fix.Wrong), Tokens(fix.Right), null))
+            .OrderByDescending(fix => fix.Wrong.Length)
+            .ToList();
+
+        if (IsEmpty && listed.Count == 0)
         {
             return new Corrected(segments, new Dictionary<TranscriptSegment, Line>());
         }
 
         var lines = Lines(segments);
 
-        foreach (var correction in _corrections)
+        foreach (var correction in listed.Concat(_corrections))
         {
             if (correction.AtSeconds is { } at)
             {
@@ -386,6 +398,9 @@ public sealed class WordCorrections
 
         return piece + count;
     }
+
+    /// <summary>A word without the punctuation and possessive that a correction leaves alone.</summary>
+    internal static string CoreOf(string token) => Split(token).Core;
 
     /// <summary>A word's leading punctuation, the word, and what trails it, possessive included.</summary>
     private static (string Prefix, string Core, string Suffix) Split(string token)

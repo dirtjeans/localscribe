@@ -198,7 +198,7 @@ internal static class HintTrialCommand
                     return;
                 }
 
-                var score = Alike(string.Concat(heard), left);
+                var score = TermSpelling.Alike(string.Concat(heard), left);
                 if (score > best.Score)
                 {
                     best = (string.Join(' ', span), term, score);
@@ -239,7 +239,7 @@ internal static class HintTrialCommand
                 for (var to = from + 1; to <= offered.Length && allowed.Contains(offered[to - 1]); to++)
                 {
                     var joined = string.Concat(offered[from..to]);
-                    if (joined != kept && Alike(kept, joined) is var score && score > best)
+                    if (joined != kept && TermSpelling.Alike(kept, joined) is var score && score > best)
                     {
                         (best, words) = (score, after[from..to]);
                     }
@@ -254,37 +254,6 @@ internal static class HintTrialCommand
 
         return taken;
     }
-
-    /// <summary>
-    /// How alike two spellings sound, 0 to 1: edit distance where swapping a vowel for a vowel, or
-    /// a consonant for its neighbour, costs less than a full edit.
-    /// </summary>
-    private static double Alike(string a, string b)
-    {
-        (a, b) = (Undouble(a), Undouble(b));
-        var row = Enumerable.Range(0, b.Length + 1).Select(i => (double)i).ToArray();
-        for (var i = 1; i <= a.Length; i++)
-        {
-            var diagonal = row[0];
-            row[0] = i;
-            for (var j = 1; j <= b.Length; j++)
-            {
-                var above = row[j];
-                row[j] = Math.Min(Math.Min(row[j] + 1, row[j - 1] + 1), diagonal + Swap(a[i - 1], b[j - 1]));
-                diagonal = above;
-            }
-        }
-
-        return 1 - (row[b.Length] / Math.Max(1, Math.Max(a.Length, b.Length)));
-
-        static string Undouble(string text) =>
-            new([.. text.Where((c, i) => i == 0 || text[i - 1] != c)]);
-
-        static double Swap(char x, char y) =>
-            x == y ? 0 : Near.Any(set => set.Contains(x) && set.Contains(y)) ? 0.4 : 1;
-    }
-
-    private static readonly string[] Near = ["aeiouy", "ckgqx", "bpvfw", "dt", "szcx", "mn", "lr", "jg"];
 
     /// <summary>A word without its punctuation or possessive.</summary>
     private static string Plain(string word) =>

@@ -105,6 +105,17 @@ public sealed class WhisperTokenizer
     }
 
     /// <summary>
+    /// True when the vocabulary holds this word in one piece. It does for ordinary words and
+    /// spells out the rest, so a word in pieces is likelier to be a name the model was unsure of.
+    /// </summary>
+    public bool KnowsWhole(string word)
+    {
+        ArgumentNullException.ThrowIfNull(word);
+
+        return Encode(" " + word).Count == 1 || Encode(" " + word.ToLowerInvariant()).Count == 1;
+    }
+
+    /// <summary>
     /// Picks the language markers out of the vocabulary. They are the only special tokens whose
     /// body is a bare two or three letter code; everything else — transcribe, notimestamps,
     /// startofprev — is a word.

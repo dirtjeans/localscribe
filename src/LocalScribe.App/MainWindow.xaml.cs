@@ -3159,6 +3159,9 @@ public sealed partial class MainWindow : Window
 
     private void OnCancel(object sender, RoutedEventArgs e) => _viewModel.Cancel();
 
+    private async void OnEditTerms(object sender, RoutedEventArgs e) =>
+        await TermsDialog.ShowAsync(Content.XamlRoot, _viewModel);
+
     /// <summary>Shows the saved pace each time, so the slider never disagrees with the setting.</summary>
     private void OnPaceFlyoutOpening(object? sender, object e)
     {

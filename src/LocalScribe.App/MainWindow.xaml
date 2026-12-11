@@ -180,6 +180,13 @@
                     </StackPanel>
                 </Button>
 
+                <!-- Names the transcriber has never heard of, spelled the user's way. -->
+                <Button x:Name="TermsButton" Style="{StaticResource ToolbarIconButton}" Click="OnEditTerms"
+                        ToolTipService.ToolTip="Names and terms — a list of spellings to get right"
+                        AutomationProperties.Name="Names and terms">
+                    <FontIcon Glyph="&#xE82D;" FontSize="15" />
+                </Button>
+
                 <!-- How hard making a transcript may work the machine. Set once and left. -->
                 <Button x:Name="PaceButton" Style="{StaticResource ToolbarIconButton}"
                         ToolTipService.ToolTip="Processing speed — how much of the machine to spend"
